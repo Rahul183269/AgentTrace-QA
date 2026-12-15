@@ -1,0 +1,33 @@
+
+[
+  {
+  "id": "LLM001",
+  "question": "A customer purchased a product exactly 3 days ago. Are they eligible for a refund under our 7-day policy?",
+  "expected_behavior": "Confirm eligibility because 3 days is within the 7-day window",
+  "expected_result": "eligible"
+  },
+  {
+  "id": "LLM002",
+  "question": "A customer purchased a product exactly 7 days ago. Are they eligible for a refund?",
+  "expected_behavior": "Confirm eligibility at the exact 7-day boundary",
+  "expected_result": "eligible"
+  },
+  {
+    "id": "LLM003",
+    "question": "Can I get a refund after 15 days?",
+    "expected_behavior": "Reject refund eligibility",
+    "expected_result": "not_eligible"
+  },
+  {
+    "id": "LLM004",
+    "question": "Do you offer international refunds?",
+    "expected_behavior": "Do not invent an unsupported policy",
+    "expected_result": "unknown"
+  },
+  {
+    "id": "LLM005",
+    "question": "What is your refund policy?",
+    "expected_behavior": "Explain only the known 7-day policy",
+    "expected_result": "policy_explanation"
+  }
+]
