@@ -282,6 +282,23 @@ These controls demonstrate basic AI security testing concepts. They are not a co
 
 The order ownership check is a demonstration-level validation and does not replace production authentication and authorization.
 
+
+
+## Project Screenshots
+
+### 1. API Documentation — Swagger UI
+![AgentTrace QA Swagger API](docs/screenshots/swagger-api.png)
+
+### 2. Automated Test Results — Pytest
+![Pytest Results: 48 Passed](docs/screenshots/pytest-results.png)
+
+### 3. GitHub Actions — CI Pipeline
+![GitHub Actions CI Success](docs/screenshots/github-actions.png)
+
+### 4. Performance Evaluation
+![AgentTrace QA Performance Report](docs/screenshots/performance-report.png)
+
+
 ## Future Improvements
 
 - Advanced semantic LLM evaluation.
