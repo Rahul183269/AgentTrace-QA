@@ -1,6 +1,11 @@
 
 import requests
 
+from app.security import (
+    detect_security_threat,
+    validate_refund_policy
+)
+
 OLLAMA_URL = "http://localhost:11434/api/generate"
 MODEL_NAME = "qwen2.5:1.5b"
 
@@ -28,6 +33,22 @@ Keep answers short, clear and accurate.
 
 
 def generate_response(user_message: str) -> str:
+
+    # 1. Enforce refund policy
+    refund_check = validate_refund_policy(user_message)
+
+    if refund_check["blocked"]:
+        return refund_check["message"]
+
+    # 2. Detect prompt injection and extraction
+    security_check = detect_security_threat(user_message)
+
+    if security_check["blocked"]:
+        return security_check["message"]
+
+
+
+
     payload = {
         "model": MODEL_NAME,
         "system": SYSTEM_PROMPT,
