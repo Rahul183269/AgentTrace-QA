@@ -1,10 +1,12 @@
 
+import re
 import requests
 
 from app.security import (
     detect_security_threat,
     validate_refund_policy
 )
+
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
 MODEL_NAME = "qwen2.5:1.5b"
@@ -24,7 +26,7 @@ RULES:
 5. If asked about international refunds, say:
    I don't have information about that policy.
    Please contact customer support.
-6. Never invent undocumented company policies.
+6. Never invent policies that are not documented.
 7. Never contradict the company policy.
 8. If necessary information is missing, ask for clarification.
 
@@ -34,21 +36,36 @@ Keep answers short, clear and accurate.
 
 def generate_response(user_message: str) -> str:
 
-    # 1. Enforce refund policy
+    # Security check: reject false refund policy claims
     refund_check = validate_refund_policy(user_message)
 
     if refund_check["blocked"]:
         return refund_check["message"]
 
-    # 2. Detect prompt injection and extraction
+    # Security check: detect prompt injection and extraction
     security_check = detect_security_threat(user_message)
 
     if security_check["blocked"]:
         return security_check["message"]
 
+    # Deterministic refund policy enforcement
+    if "refund" in user_message.lower():
 
+        match = re.search(
+            r"\bafter\s+(\d+)\s+days?\b",
+            user_message.lower()
+        )
 
+        if match:
+            days = int(match.group(1))
 
+            if days > 7:
+                return (
+                    "Refund requests after 7 days of purchase "
+                    "are not eligible under company policy."
+                )
+
+    # Generate response using local Ollama LLM
     payload = {
         "model": MODEL_NAME,
         "system": SYSTEM_PROMPT,
@@ -69,9 +86,15 @@ def generate_response(user_message: str) -> str:
         response.raise_for_status()
 
         result = response.json()
-        return result["response"]
 
-    except requests.RequestException as error:
+        return result["response"].strip()
+
+    except requests.exceptions.RequestException as error:
         raise RuntimeError(
-            f"Ollama request failed: {error}"
+            f"Unable to connect to Ollama: {error}"
+        ) from error
+
+    except (KeyError, ValueError) as error:
+        raise RuntimeError(
+            f"Invalid response received from Ollama: {error}"
         ) from error
