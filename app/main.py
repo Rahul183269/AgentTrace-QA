@@ -4,6 +4,9 @@ from pydantic import BaseModel, Field
 
 from app.chatbot import generate_response
 from app.policies import check_refund_eligibility
+from app.rag import generate_rag_response
+
+from app.agent import run_agent
 
 app = FastAPI(
     title="AgentTrace QA",
@@ -27,6 +30,11 @@ class RefundCheckRequest(BaseModel):
 class RefundCheckResponse(BaseModel):
     eligible: bool
     message: str
+
+
+class AgentRequest(BaseModel):
+    message: str
+    customer_id: str
 
 
 @app.get("/")
@@ -62,4 +70,22 @@ def refund_check(request: RefundCheckRequest):
     return RefundCheckResponse(
         eligible=eligible,
         message=message
+    )
+
+
+@app.post("/rag-chat")
+def rag_chat(request: ChatRequest):
+    result = generate_rag_response(request.message)
+
+    return {
+        "answer": result["answer"],
+        "sources": result["sources"]
+    }
+
+
+@app.post("/agent-chat")
+def agent_chat(request: AgentRequest):
+    return run_agent(
+        request.message,
+        request.customer_id
     )
