@@ -1,25 +1,46 @@
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+import os
+
+from fastapi import FastAPI, HTTPException, Depends
+from pydantic import BaseModel, Field, ConfigDict
 
 from app.chatbot import generate_response
 from app.policies import check_refund_eligibility
 from app.rag import generate_rag_response
 from app.agent import run_agent
+
+from sqlalchemy.orm import Session
+from app.database import get_db
+
+
 from app.security import (
     detect_security_threat,
     validate_refund_policy
 )
 
-app = FastAPI(
-    title="AgentTrace QA",
-    description="AI Customer Support Chatbot",
-    version="1.0.0"
+from app.auth import (
+    authenticate_user,
+    create_access_token,
+    get_current_user
 )
 
 
+app = FastAPI(
+    title="AgentTrace QA",
+    description="AI Customer Support Chatbot",
+    version="2.0.0"
+)
+
+
+# -----------------------------
+# Request and response models
+# -----------------------------
+
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(
+        min_length=1,
+        max_length=2000
+    )
 
 
 class ChatResponse(BaseModel):
@@ -36,11 +57,47 @@ class RefundCheckResponse(BaseModel):
 
 
 class AgentRequest(BaseModel):
-    message: str
-    customer_id: str
+    model_config = ConfigDict(extra="forbid")
 
+    message: str = Field(
+        min_length=1,
+        max_length=2000
+    )
+
+
+class RagSource(BaseModel):
+    source: str
+    chunk_id: int
+    score: float
+
+
+class RagChatResponse(BaseModel):
+    answer: str
+    sources: list[RagSource]
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(
+        min_length=1,
+        max_length=64
+    )
+    password: str = Field(
+        min_length=1,
+        max_length=128
+    )
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str
+
+
+# -----------------------------
+# Security validation
+# -----------------------------
 
 def check_request_security(message: str):
+
     refund_check = validate_refund_policy(message)
 
     if refund_check["blocked"]:
@@ -58,16 +115,30 @@ def check_request_security(message: str):
         )
 
 
+# -----------------------------
+# Health endpoint
+# -----------------------------
+
 @app.get("/")
 def health_check():
-    return {"status": "AgentTrace QA is running"}
+    return {
+        "status": "AgentTrace QA is running"
+    }
 
+
+# -----------------------------
+# Chat endpoint
+# -----------------------------
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
+
     try:
         answer = generate_response(request.message)
-        return ChatResponse(response=answer)
+
+        return ChatResponse(
+            response=answer
+        )
 
     except RuntimeError as error:
         raise HTTPException(
@@ -76,8 +147,16 @@ def chat(request: ChatRequest):
         ) from error
 
 
-@app.post("/refund-check", response_model=RefundCheckResponse)
+# -----------------------------
+# Refund endpoint
+# -----------------------------
+
+@app.post(
+    "/refund-check",
+    response_model=RefundCheckResponse
+)
 def refund_check(request: RefundCheckRequest):
+
     eligible = check_refund_eligibility(
         request.days_since_purchase
     )
@@ -93,23 +172,91 @@ def refund_check(request: RefundCheckRequest):
     )
 
 
-@app.post("/rag-chat")
+# -----------------------------
+# RAG endpoint
+# -----------------------------
+
+@app.post(
+    "/rag-chat",
+    response_model=RagChatResponse
+)
 def rag_chat(request: ChatRequest):
+
     check_request_security(request.message)
 
-    result = generate_rag_response(request.message)
+    result = generate_rag_response(
+        request.message
+    )
 
-    return {
-        "answer": result["answer"],
-        "sources": result["sources"]
-    }
+    return RagChatResponse(
+        answer=result["answer"],
+        sources=result["sources"]
+    )
 
+
+# -----------------------------
+# JWT login endpoint
+# -----------------------------
+
+@app.post(
+    "/auth/login",
+    response_model=TokenResponse,
+)
+def login(
+    request: LoginRequest,
+    db: Session = Depends(get_db),
+):
+
+    customer = authenticate_user(
+        request.username,
+        request.password,
+        db,
+    )
+
+    if customer is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password",
+        )
+
+    token = create_access_token({
+        "sub": customer.username,
+        "customer_id": customer.customer_id,
+        "type": "access",
+    })
+
+    return TokenResponse(
+        access_token=token,
+        token_type="bearer",
+    )
+
+
+# -----------------------------
+# Protected profile endpoint
+# -----------------------------
+
+@app.get("/auth/me")
+def get_profile(
+    current_user: dict = Depends(get_current_user)
+):
+    return current_user
+
+
+# -----------------------------
+# Protected agent endpoint
+# -----------------------------
 
 @app.post("/agent-chat")
-def agent_chat(request: AgentRequest):
+def agent_chat(
+    request: AgentRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+
     check_request_security(request.message)
 
     return run_agent(
         request.message,
-        request.customer_id
+        current_user["customer_id"],
+        db,
     )

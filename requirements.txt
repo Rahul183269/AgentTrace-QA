@@ -5,3 +5,8 @@ requests
 pytest
 httpx
 pydantic
+PyJWT
+pwdlib[argon2]
+python-dotenv
+sqlalchemy>=2.0
+pg8000
