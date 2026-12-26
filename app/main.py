@@ -10,6 +10,10 @@ from app.policies import check_refund_eligibility
 from app.rag import generate_rag_response
 from app.agent import run_agent
 
+from fastapi.responses import StreamingResponse
+from app.llm_provider import OllamaProvider
+from app.schemas import SupportResponse
+
 from sqlalchemy.orm import Session
 from app.database import get_db
 
@@ -287,3 +291,62 @@ async def get_my_orders(
         )
         for order in orders
     ]
+
+
+@app.post(
+    "/chat/structured",
+    response_model=SupportResponse,
+)
+def structured_chat(request: ChatRequest):
+
+    check_request_security(request.message)
+
+    provider = OllamaProvider()
+
+    try:
+        result = provider.generate_structured(
+            prompt=(
+                "Classify this customer support query and provide "
+                "an appropriate answer:\n"
+                f"{request.message}"
+            ),
+            system_prompt=(
+                "You are a customer support assistant. "
+                "Return accurate structured customer support information."
+            ),
+            model="qwen2.5:1.5b",
+            response_model=SupportResponse,
+            temperature=0,
+        )
+
+        return result
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error),
+        ) from error
+
+
+
+@app.post("/chat/stream")
+def stream_chat(request: ChatRequest):
+
+    check_request_security(request.message)
+
+    provider = OllamaProvider()
+
+    def response_generator():
+        yield from provider.generate_stream(
+            prompt=request.message,
+            system_prompt=(
+                "You are a helpful customer support assistant."
+            ),
+            model="qwen2.5:1.5b",
+            temperature=0,
+        )
+
+    return StreamingResponse(
+        response_generator(),
+        media_type="text/plain",
+    )
