@@ -88,7 +88,7 @@ def test_ollama_provider_generates_response(monkeypatch):
         fake_post,
     )
 
-    provider = OllamaProvider(cache=EmptyTestCache())    
+    provider = OllamaProvider(cache=EmptyTestCache())
     result = provider.generate(
         prompt="Hello",
         system_prompt="You are a helpful assistant.",
