@@ -6,6 +6,16 @@ from app.chatbot import generate_response
 from app.rag import generate_rag_response
 
 
+class EmptyTestCache:
+    def generate_key(self, prompt, model, system_prompt=""):
+        return f"{model}:{system_prompt}:{prompt}"
+
+    def get(self, key):
+        return None
+
+    def set(self, key, value, ttl=None):
+        return True
+
 class MockLLMProvider:
     def __init__(self, response="Mock LLM response"):
         self.response = response
@@ -78,8 +88,7 @@ def test_ollama_provider_generates_response(monkeypatch):
         fake_post,
     )
 
-    provider = OllamaProvider()
-
+    provider = OllamaProvider(cache=EmptyTestCache())    
     result = provider.generate(
         prompt="Hello",
         system_prompt="You are a helpful assistant.",
@@ -109,6 +118,7 @@ def test_ollama_provider_custom_configuration(monkeypatch):
     provider = OllamaProvider(
         base_url="http://127.0.0.1:11434/",
         timeout=30,
+        cache=EmptyTestCache(),
     )
 
     result = provider.generate(
