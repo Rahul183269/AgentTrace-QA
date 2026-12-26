@@ -1,4 +1,6 @@
 
+import os
+
 import json
 import logging
 from typing import Protocol, Type
@@ -32,7 +34,10 @@ class OllamaProvider:
 
     def __init__(
         self,
-        base_url: str = "http://localhost:11434",
+        base_url: str = os.getenv(
+    "OLLAMA_BASE_URL",
+    "http://localhost:11434",
+    ),
         timeout: int = 120,
         cache=None,
     ):

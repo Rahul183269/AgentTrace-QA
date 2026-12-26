@@ -1,11 +1,17 @@
 
 import math
+import os
 
 from app.ingestion import load_knowledge_base
 from app.reliability import post_with_retry
 
 
-OLLAMA_EMBED_URL = "http://localhost:11434/api/embeddings"
+OLLAMA_BASE_URL = os.getenv(
+    "OLLAMA_BASE_URL",
+    "http://localhost:11434",
+).rstrip("/")
+
+OLLAMA_EMBED_URL = f"{OLLAMA_BASE_URL}/api/embeddings"
 EMBEDDING_MODEL = "nomic-embed-text"
 
 

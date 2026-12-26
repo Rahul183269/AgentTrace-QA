@@ -1,0 +1,23 @@
+services:
+  agenttrace-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: agenttrace-api
+
+    ports:
+      - "8001:8000"
+
+    environment:
+      DATABASE_HOST: host.docker.internal
+      REDIS_URL: redis://host.docker.internal:6379/0
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+
+    env_file:
+      - .env
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    restart: unless-stopped
