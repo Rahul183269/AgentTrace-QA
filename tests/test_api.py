@@ -85,3 +85,43 @@ def test_rag_chat_response_contract():
     assert isinstance(source["source"], str)
     assert isinstance(source["chunk_id"], int)
     assert isinstance(source["score"], float)
+
+
+
+
+def test_health_endpoint_contract(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "AgentTrace QA is running"
+    }
+
+
+def test_refund_check_boundary_zero_days(client):
+    response = client.post(
+        "/refund-check",
+        json={"days_since_purchase": 0}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["eligible"] is True
+
+
+def test_refund_check_boundary_eight_days(client):
+    response = client.post(
+        "/refund-check",
+        json={"days_since_purchase": 8}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["eligible"] is False
+
+
+def test_refund_check_missing_required_field(client):
+    response = client.post(
+        "/refund-check",
+        json={}
+    )
+
+    assert response.status_code == 422

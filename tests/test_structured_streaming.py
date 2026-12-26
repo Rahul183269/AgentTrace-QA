@@ -1,12 +1,4 @@
 
-from fastapi.testclient import TestClient
-
-from app.main import app
-
-
-client = TestClient(app)
-
-
 class MockProvider:
     def generate_structured(self, **kwargs):
         response_model = kwargs["response_model"]
@@ -24,7 +16,7 @@ class MockProvider:
         yield "is on the way."
 
 
-def test_structured_chat_endpoint(monkeypatch):
+def test_structured_chat_endpoint(client, monkeypatch):
     monkeypatch.setattr(
         "app.main.OllamaProvider",
         lambda: MockProvider(),
@@ -45,7 +37,7 @@ def test_structured_chat_endpoint(monkeypatch):
     assert data["requires_human"] is False
 
 
-def test_streaming_chat_endpoint(monkeypatch):
+def test_streaming_chat_endpoint(client, monkeypatch):
     monkeypatch.setattr(
         "app.main.OllamaProvider",
         lambda: MockProvider(),
@@ -61,7 +53,7 @@ def test_streaming_chat_endpoint(monkeypatch):
     assert response.headers["content-type"].startswith("text/plain")
 
 
-def test_structured_chat_rejects_empty_message():
+def test_structured_chat_rejects_empty_message(client):
     response = client.post(
         "/chat/structured",
         json={"message": ""},
@@ -70,7 +62,7 @@ def test_structured_chat_rejects_empty_message():
     assert response.status_code == 422
 
 
-def test_streaming_chat_rejects_empty_message():
+def test_streaming_chat_rejects_empty_message(client):
     response = client.post(
         "/chat/stream",
         json={"message": ""},
