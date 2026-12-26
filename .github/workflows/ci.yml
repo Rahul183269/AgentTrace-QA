@@ -89,3 +89,7 @@ jobs:
       - name: Run regression tests
         run: |
           python -m pytest -v
+
+      - name: Validate Docker image build
+        run: |
+          docker build --tag agenttrace-qa:ci .

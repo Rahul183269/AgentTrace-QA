@@ -59,6 +59,8 @@ It uses locally hosted language models through Ollama.
 - GitHub Actions workflow.
 - Automated regression execution.
 - Test execution on pushes and pull requests.
+- PostgreSQL and Redis service provisioning for CI.
+- Automated Docker image build validation.
 
 ## Technology Stack
 
@@ -255,8 +257,8 @@ python -m pytest tests/test_llm_evaluation.py -v
 
 | Metric | Result |
 |---|---:|
-| Total automated tests | 48 |
-| Passed | 48 |
+| Total automated tests | 117 |
+| Passed | 117 |
 | Failed | 0 |
 | Local regression | Passed |
 | GitHub Actions CI | Passed |
@@ -290,7 +292,7 @@ The order ownership check is a demonstration-level validation and does not repla
 ![AgentTrace QA Swagger API](docs/screenshots/swagger-api.png)
 
 ### 2. Automated Test Results — Pytest
-![Pytest Results: 48 Passed](docs/screenshots/pytest-results.png)
+![Pytest Regression Results](docs/screenshots/pytest-results.png)
 
 ### 3. GitHub Actions — CI Pipeline
 ![GitHub Actions CI Success](docs/screenshots/github-actions.png)
