@@ -10,3 +10,4 @@ pwdlib[argon2]
 python-dotenv
 sqlalchemy>=2.0
 pg8000
+redis>=8.2.1
