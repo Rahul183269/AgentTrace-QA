@@ -1,9 +1,8 @@
 
 from app.retrieval import retrieve_relevant_chunks
-from app.reliability import post_with_retry
+from app.llm_provider import LLMProvider, OllamaProvider
 
 
-OLLAMA_GENERATE_URL = "http://localhost:11434/api/generate"
 CHAT_MODEL = "qwen2.5:1.5b"
 
 RAG_SYSTEM_PROMPT = """
@@ -14,7 +13,7 @@ If the context does not contain the answer, say you do not know.
 """
 
 
-def generate_rag_response(question: str) -> dict:
+def generate_rag_response(question: str, provider: LLMProvider | None = None) -> dict:
     """Generate an answer using retrieved company policy documents."""
 
     retrieved_chunks = retrieve_relevant_chunks(
@@ -55,23 +54,14 @@ For refund questions, explain the 7-day rule accurately.
     print("\n========== FINAL PROMPT ==========")
     print(prompt)
 
-    response = post_with_retry(
-        OLLAMA_GENERATE_URL,
-        json={
-            "model": CHAT_MODEL,
-            "system": RAG_SYSTEM_PROMPT,
-            "prompt": prompt,
-            "stream": False,
-            "options": {
-                "temperature": 0
-            }
-        },
-        timeout=120,
-        max_attempts=3,
-        backoff_factor=0.5,
-    )
+    provider = provider or OllamaProvider()
 
-    answer = response.json()["response"].strip()
+    answer = provider.generate(
+        prompt=prompt,
+        system_prompt=RAG_SYSTEM_PROMPT,
+        model=CHAT_MODEL,
+        temperature=0,
+    )
 
     sources = [
         {

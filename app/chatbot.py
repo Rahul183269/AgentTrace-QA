@@ -1,8 +1,7 @@
 
 import re
-import requests
 
-from app.reliability import post_with_retry
+from app.llm_provider import LLMProvider, OllamaProvider
 
 from app.security import (
     detect_security_threat,
@@ -10,7 +9,6 @@ from app.security import (
 )
 
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
 MODEL_NAME = "qwen2.5:1.5b"
 
 SYSTEM_PROMPT = """
@@ -36,7 +34,9 @@ Keep answers short, clear and accurate.
 """
 
 
-def generate_response(user_message: str) -> str:
+def generate_response(user_message: str,
+    provider: LLMProvider | None = None
+) -> str:
 
     refund_check = validate_refund_policy(user_message)
 
@@ -64,35 +64,11 @@ def generate_response(user_message: str) -> str:
                     "are not eligible under company policy."
                 )
 
-    payload = {
-        "model": MODEL_NAME,
-        "system": SYSTEM_PROMPT,
-        "prompt": user_message,
-        "stream": False,
-        "options": {
-            "temperature": 0
-        }
-    }
+    provider = provider or OllamaProvider()
 
-    try:
-        response = post_with_retry(
-            OLLAMA_URL,
-            json=payload,
-            timeout=120,
-            max_attempts=3,
-            backoff_factor=0.5,
-        )
-
-        result = response.json()
-
-        return result["response"].strip()
-
-    except requests.exceptions.RequestException as error:
-        raise RuntimeError(
-            f"Unable to connect to Ollama: {error}"
-        ) from error
-
-    except (KeyError, ValueError) as error:
-        raise RuntimeError(
-            f"Invalid response received from Ollama: {error}"
-        ) from error
+    return provider.generate(
+        prompt=user_message,
+        system_prompt=SYSTEM_PROMPT,
+        model=MODEL_NAME,
+        temperature=0,
+    )
