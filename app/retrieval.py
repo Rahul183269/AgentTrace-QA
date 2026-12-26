@@ -1,8 +1,9 @@
 
 import math
-import requests
 
 from app.ingestion import load_knowledge_base
+from app.reliability import post_with_retry
+
 
 OLLAMA_EMBED_URL = "http://localhost:11434/api/embeddings"
 EMBEDDING_MODEL = "nomic-embed-text"
@@ -10,15 +11,17 @@ EMBEDDING_MODEL = "nomic-embed-text"
 
 def get_embedding(text: str) -> list[float]:
     """Convert text into a numerical embedding using Ollama."""
-    response = requests.post(
+
+    response = post_with_retry(
         OLLAMA_EMBED_URL,
         json={
             "model": EMBEDDING_MODEL,
             "prompt": text
         },
-        timeout=60
+        timeout=60,
+        max_attempts=3,
+        backoff_factor=0.5,
     )
-    response.raise_for_status()
 
     return response.json()["embedding"]
 
@@ -27,7 +30,7 @@ def cosine_similarity(
     vector_a: list[float],
     vector_b: list[float]
 ) -> float:
-    """Calculate cosine similarity between two vectors."""
+
     dot_product = sum(a * b for a, b in zip(vector_a, vector_b))
 
     magnitude_a = math.sqrt(sum(a * a for a in vector_a))

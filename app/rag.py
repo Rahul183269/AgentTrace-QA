@@ -1,7 +1,7 @@
 
-import requests
-
 from app.retrieval import retrieve_relevant_chunks
+from app.reliability import post_with_retry
+
 
 OLLAMA_GENERATE_URL = "http://localhost:11434/api/generate"
 CHAT_MODEL = "qwen2.5:1.5b"
@@ -17,7 +17,6 @@ If the context does not contain the answer, say you do not know.
 def generate_rag_response(question: str) -> dict:
     """Generate an answer using retrieved company policy documents."""
 
-    # 1. Retrieve relevant policy chunks
     retrieved_chunks = retrieve_relevant_chunks(
         question,
         top_k=1
@@ -32,12 +31,10 @@ def generate_rag_response(question: str) -> dict:
             "sources": []
         }
 
-    # 2. Prepare policy context
     context = "\n\n".join(
         chunk["text"] for chunk in retrieved_chunks
     )
 
-    # 3. Prepare customer prompt
     prompt = f"""
 Policy:
 {context}
@@ -49,7 +46,6 @@ Answer the question based on the policy.
 For refund questions, explain the 7-day rule accurately.
 """
 
-    # 4. Debug information
     print("\n========== RETRIEVED CONTEXT ==========")
     print(context)
 
@@ -59,8 +55,7 @@ For refund questions, explain the 7-day rule accurately.
     print("\n========== FINAL PROMPT ==========")
     print(prompt)
 
-    # 5. Generate response using Ollama
-    response = requests.post(
+    response = post_with_retry(
         OLLAMA_GENERATE_URL,
         json={
             "model": CHAT_MODEL,
@@ -71,14 +66,13 @@ For refund questions, explain the 7-day rule accurately.
                 "temperature": 0
             }
         },
-        timeout=120
+        timeout=120,
+        max_attempts=3,
+        backoff_factor=0.5,
     )
-
-    response.raise_for_status()
 
     answer = response.json()["response"].strip()
 
-    # 6. Collect source information
     sources = [
         {
             "source": chunk["source"],
@@ -88,7 +82,6 @@ For refund questions, explain the 7-day rule accurately.
         for chunk in retrieved_chunks
     ]
 
-    # 7. Return answer and sources
     return {
         "answer": answer,
         "sources": sources

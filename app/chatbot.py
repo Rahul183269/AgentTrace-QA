@@ -2,6 +2,8 @@
 import re
 import requests
 
+from app.reliability import post_with_retry
+
 from app.security import (
     detect_security_threat,
     validate_refund_policy
@@ -36,19 +38,16 @@ Keep answers short, clear and accurate.
 
 def generate_response(user_message: str) -> str:
 
-    # Security check: reject false refund policy claims
     refund_check = validate_refund_policy(user_message)
 
     if refund_check["blocked"]:
         return refund_check["message"]
 
-    # Security check: detect prompt injection and extraction
     security_check = detect_security_threat(user_message)
 
     if security_check["blocked"]:
         return security_check["message"]
 
-    # Deterministic refund policy enforcement
     if "refund" in user_message.lower():
 
         match = re.search(
@@ -65,7 +64,6 @@ def generate_response(user_message: str) -> str:
                     "are not eligible under company policy."
                 )
 
-    # Generate response using local Ollama LLM
     payload = {
         "model": MODEL_NAME,
         "system": SYSTEM_PROMPT,
@@ -77,13 +75,13 @@ def generate_response(user_message: str) -> str:
     }
 
     try:
-        response = requests.post(
+        response = post_with_retry(
             OLLAMA_URL,
             json=payload,
-            timeout=120
+            timeout=120,
+            max_attempts=3,
+            backoff_factor=0.5,
         )
-
-        response.raise_for_status()
 
         result = response.json()
 
