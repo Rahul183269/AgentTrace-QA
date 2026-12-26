@@ -312,7 +312,10 @@ def structured_chat(request: ChatRequest):
             ),
             system_prompt=(
                 "You are a customer support assistant. "
-                "Return accurate structured customer support information."
+                "Return accurate structured customer support information. "
+                "The confidence field MUST be a decimal between 0.0 and 1.0. "
+                "For example, use 0.90 for 90 percent confidence, never 90. "
+                "The requires_human field must be a boolean."
             ),
             model="qwen2.5:1.5b",
             response_model=SupportResponse,
