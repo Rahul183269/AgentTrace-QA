@@ -3,7 +3,8 @@ import os
 
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel, Field, ConfigDict
-
+from app.async_database import run_db_operation
+from app.repository import get_customer_orders
 from app.chatbot import generate_response
 from app.policies import check_refund_eligibility
 from app.rag import generate_rag_response
@@ -91,6 +92,10 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str
 
+class AsyncOrderResponse(BaseModel):
+    order_id: str
+    status: str
+    tracking_number: str | None
 
 # -----------------------------
 # Security validation
@@ -260,3 +265,25 @@ def agent_chat(
         current_user["customer_id"],
         db,
     )
+
+
+@app.get(
+    "/async/my-orders",
+    response_model=list[AsyncOrderResponse],
+)
+async def get_my_orders(
+    current_user: dict = Depends(get_current_user),
+):
+    orders = await run_db_operation(
+        get_customer_orders,
+        current_user["customer_id"],
+    )
+
+    return [
+        AsyncOrderResponse(
+            order_id=order.order_id,
+            status=order.status,
+            tracking_number=order.tracking_number,
+        )
+        for order in orders
+    ]
